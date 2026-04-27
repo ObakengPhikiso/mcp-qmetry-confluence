@@ -81,6 +81,9 @@ class ConfluenceTools:
                 "test_cases_generated": int,
                 "test_cases": [...],  # List of test cases
                 "qmetry_created": int,  # If auto_create=true
+                "qmetry_failed": int,  # If auto_create=true
+                "created_ids": [...],  # If auto_create=true
+                "errors": [...],  # If auto_create=true and failures occurred
                 "preview": bool,
                 "message": str
             }
@@ -244,58 +247,89 @@ class ConfluenceTools:
 
         # Create in Qmetry if auto_create is true
         qmetry_created = 0
+        qmetry_failed = 0
+        created_ids = []
+        creation_errors = []
+        
         if auto_create:
+            # Build batch payload
+            batch_payloads = []
+            for tc in test_cases:
+                steps = []
+                for step in tc.steps:
+                    steps.append(
+                        {
+                            "step": step.description,
+                            "expectedResult": step.expected_result,
+                        }
+                    )
+
+                # Build test case payload with confluence linkage
+                payload = {
+                    "projectKey": project_key,
+                    "summary": tc.title,
+                    "description": tc.description,
+                    "testSteps": steps,
+                }
+
+                # Add confluence link and source requirements for traceability
+                if tc.confluence_link:
+                    payload["confluence_link"] = tc.confluence_link
+                if tc.source_requirement_ids:
+                    payload["source_requirements"] = tc.source_requirement_ids
+                if confluence_page_id_extracted:
+                    payload["source_page_id"] = confluence_page_id_extracted
+
+                batch_payloads.append(payload)
+
+            # Create test cases in batch
             try:
-                for tc in test_cases:
-                    steps = []
-                    for step in tc.steps:
-                        steps.append(
-                            {
-                                "step": step.description,
-                                "expectedResult": step.expected_result,
-                            }
-                        )
-
-                    # Build test case payload with confluence linkage
-                    payload = {
-                        "projectKey": project_key,
-                        "summary": tc.title,
-                        "description": tc.description,
-                        "testSteps": steps,
-                    }
-
-                    # Add confluence link and source requirements for traceability
-                    if tc.confluence_link:
-                        payload["confluence_link"] = tc.confluence_link
-                    if tc.source_requirement_ids:
-                        payload["source_requirements"] = tc.source_requirement_ids
-                    if confluence_page_id_extracted:
-                        payload["source_page_id"] = confluence_page_id_extracted
-
-                    result = await self.qmetry_tools.create_test_case(payload)
-
-                    if result.get("status") == "success" or "id" in result:
-                        qmetry_created += 1
-                        if settings.debug:
-                            logger.debug(
-                                f"Created test case in Qmetry: {tc.title}"
-                            )
-                    else:
-                        logger.warning(
-                            f"Failed to create test case in Qmetry: {tc.title}"
-                        )
-
+                batch_result = await self.qmetry_tools.client.create_test_cases_batch(
+                    batch_payloads
+                )
+                
+                qmetry_created = batch_result.get("created_count", 0)
+                qmetry_failed = batch_result.get("failed_count", 0)
+                created_ids = batch_result.get("created_ids", [])
+                creation_errors = batch_result.get("errors", [])
+                
+                if settings.debug:
+                    logger.debug(
+                        f"Batch creation complete: {qmetry_created} created, "
+                        f"{qmetry_failed} failed"
+                    )
+                    
+                # Log individual failures
+                for error in creation_errors:
+                    logger.warning(
+                        f"Failed to create test case '{error.get('summary')}': "
+                        f"{error.get('error')}"
+                    )
+                    
             except Exception as e:
+                # Network errors or other critical failures
                 logger.error(f"Error creating test cases in Qmetry: {e}")
+                raise
 
-        return {
+        result = {
             "status": "success",
             "message": f"Generated {len(test_cases)} test cases from {len(requirements)} requirements",
             "requirements_found": len(requirements),
             "test_cases_generated": len(test_cases),
             "test_cases": test_cases_response,
             "preview": not auto_create,
-            "qmetry_created": qmetry_created if auto_create else None,
             "confluence_link": confluence_link,
             "traceability": "Test cases linked to Confluence page for requirement tracking" if confluence_link else None,
         }
+        
+        # Add QMetry creation results if auto_create was used
+        if auto_create:
+            result["qmetry_created"] = qmetry_created
+            result["qmetry_failed"] = qmetry_failed
+            result["created_ids"] = created_ids
+            if creation_errors:
+                result["errors"] = creation_errors
+        else:
+            result["qmetry_created"] = None
+            
+        return result

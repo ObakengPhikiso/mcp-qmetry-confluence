@@ -73,6 +73,68 @@ class QMetryClient:
         }
         return await self._request("POST", "/v2/testcases", payload)
 
+    async def create_test_cases_batch(
+        self,
+        test_cases: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Create multiple test cases in QMetry.
+        
+        Args:
+            test_cases: List of test case payloads, each containing:
+                - projectKey: Project key
+                - summary: Test case title
+                - description: Test case description
+                - testSteps: List of test steps
+                - (optional) confluence_link, source_requirements, source_page_id
+        
+        Returns:
+            {
+                "created_ids": [...],  # List of successfully created test case IDs
+                "created_count": int,  # Number of successfully created test cases
+                "failed_count": int,   # Number of failed test cases
+                "errors": [...]        # List of error details for failed cases
+            }
+        """
+        created_ids = []
+        errors = []
+        
+        for idx, test_case in enumerate(test_cases):
+            try:
+                result = await self._request("POST", "/v2/testcases", test_case)
+                
+                # Extract test case ID from response
+                test_case_id = result.get("id") or result.get("key")
+                if test_case_id:
+                    created_ids.append(test_case_id)
+                else:
+                    errors.append({
+                        "index": idx,
+                        "summary": test_case.get("summary", "Unknown"),
+                        "error": "No ID returned in response",
+                        "response": result
+                    })
+            except httpx.HTTPStatusError as e:
+                # Per-test-case HTTP errors (e.g., validation errors)
+                errors.append({
+                    "index": idx,
+                    "summary": test_case.get("summary", "Unknown"),
+                    "error": f"HTTP {e.response.status_code}: {e.response.text}",
+                })
+            except Exception as e:
+                # Other per-test-case errors
+                errors.append({
+                    "index": idx,
+                    "summary": test_case.get("summary", "Unknown"),
+                    "error": str(e),
+                })
+        
+        return {
+            "created_ids": created_ids,
+            "created_count": len(created_ids),
+            "failed_count": len(errors),
+            "errors": errors,
+        }
+
     async def log_execution(
         self,
         test_case_key: str,

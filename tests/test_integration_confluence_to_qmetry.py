@@ -26,7 +26,8 @@ async def confluence_tools():
         with patch("mcp_server_qmetry.tools.confluence_tools.QMetryTools"):
             tools = ConfluenceTools()
             tools.client = AsyncMock()
-            tools.qmetry_tools = AsyncMock()
+            tools.qmetry_tools = MagicMock()  # Not async, has client attribute
+            tools.qmetry_tools.client = MagicMock()  # client is also not async
             yield tools
 
 
@@ -86,7 +87,7 @@ async def test_end_to_end_structured_confluence_to_qmetry_auto_create(confluence
     Verifies that:
     - Structured requirements are parsed
     - Test cases are generated
-    - Test cases are created in Qmetry
+    - Test cases are created in Qmetry using batch method
     """
     # Mock Confluence page with structured format
     mock_page = {
@@ -105,10 +106,16 @@ async def test_end_to_end_structured_confluence_to_qmetry_auto_create(confluence
     }
     confluence_tools.client.get_page = AsyncMock(return_value=mock_page)
     
-    # Mock Qmetry API to track created test cases
-    mock_create_response = {"status": "success", "id": "QTM-123"}
-    confluence_tools.qmetry_tools.create_test_case = AsyncMock(
-        return_value=mock_create_response
+    # Mock batch creation response
+    mock_batch_response = {
+        "created_ids": ["QTM-123", "QTM-124"],
+        "created_count": 2,
+        "failed_count": 0,
+        "errors": [],
+    }
+    confluence_tools.qmetry_tools.client = AsyncMock()
+    confluence_tools.qmetry_tools.client.create_test_cases_batch = AsyncMock(
+        return_value=mock_batch_response
     )
 
     # Call handler with auto_create=true
@@ -123,17 +130,19 @@ async def test_end_to_end_structured_confluence_to_qmetry_auto_create(confluence
     assert result["requirements_found"] > 0
     assert result["test_cases_generated"] > 0
     assert result["preview"] is False
-    assert result["qmetry_created"] > 0  # Should have created test cases
+    assert result["qmetry_created"] == 2  # Should have created 2 test cases
     
-    # Verify Qmetry was called
-    assert confluence_tools.qmetry_tools.create_test_case.call_count == result["qmetry_created"]
+    # Verify batch method was called
+    assert confluence_tools.qmetry_tools.client.create_test_cases_batch.call_count == 1
     
-    # Verify test cases were passed correctly to Qmetry
-    for call in confluence_tools.qmetry_tools.create_test_case.call_args_list:
-        args = call[0][0]
-        assert args["projectKey"] == "TEST"
-        assert "summary" in args
-        assert "testSteps" in args
+    # Verify test cases were passed correctly to batch method
+    call_args = confluence_tools.qmetry_tools.client.create_test_cases_batch.call_args[0][0]
+    assert isinstance(call_args, list)
+    assert len(call_args) > 0
+    for payload in call_args:
+        assert payload["projectKey"] == "TEST"
+        assert "summary" in payload
+        assert "testSteps" in payload
 
 
 @pytest.mark.asyncio
@@ -406,9 +415,15 @@ async def test_full_pipeline_with_multiple_requirements(confluence_tools):
     }
     confluence_tools.client.get_page = AsyncMock(return_value=mock_page)
 
-    # Call with auto_create to verify full workflow
-    confluence_tools.qmetry_tools.create_test_case = AsyncMock(
-        return_value={"status": "success", "id": "QTM-123"}
+    # Mock batch creation for auto_create
+    confluence_tools.qmetry_tools.client = AsyncMock()
+    confluence_tools.qmetry_tools.client.create_test_cases_batch = AsyncMock(
+        return_value={
+            "created_ids": ["QTM-1", "QTM-2", "QTM-3"],
+            "created_count": 3,
+            "failed_count": 0,
+            "errors": [],
+        }
     )
 
     result = await confluence_tools.generate_tests_from_confluence({
@@ -497,14 +512,21 @@ async def test_qmetry_creation_failure_handling(confluence_tools):
     }
     confluence_tools.client.get_page = AsyncMock(return_value=mock_page)
     
-    # Mock Qmetry to fail on second call
-    side_effects = [
-        {"status": "success", "id": "QTM-1"},
-        Exception("Qmetry API error"),
-        {"status": "success", "id": "QTM-3"},
-    ]
-    confluence_tools.qmetry_tools.create_test_case = AsyncMock(
-        side_effect=side_effects
+    # Mock batch creation with partial failure
+    confluence_tools.qmetry_tools.client = AsyncMock()
+    confluence_tools.qmetry_tools.client.create_test_cases_batch = AsyncMock(
+        return_value={
+            "created_ids": ["QTM-1", "QTM-3"],
+            "created_count": 2,
+            "failed_count": 1,
+            "errors": [
+                {
+                    "index": 1,
+                    "summary": "Second test case",
+                    "error": "HTTP 400: Validation failed",
+                }
+            ],
+        }
     )
 
     # Call handler with auto_create
@@ -517,7 +539,7 @@ async def test_qmetry_creation_failure_handling(confluence_tools):
     # Verify partial success
     assert result["status"] == "success"  # Overall success despite partial failures
     assert result["test_cases_generated"] >= 3
-    assert result["qmetry_created"] >= 1  # At least some succeeded
+    assert result["qmetry_created"] == 2  # 2 out of 3 succeeded
 
 
 @pytest.mark.asyncio
@@ -616,9 +638,15 @@ async def test_preview_vs_auto_create_modes(confluence_tools):
     confluence_tools.client.get_page.reset_mock()
     confluence_tools.client.get_page = AsyncMock(return_value=mock_page)
     
-    # Mock Qmetry for auto-create
-    confluence_tools.qmetry_tools.create_test_case = AsyncMock(
-        return_value={"status": "success", "id": "QTM-1"}
+    # Mock batch creation for auto-create
+    confluence_tools.qmetry_tools.client = AsyncMock()
+    confluence_tools.qmetry_tools.client.create_test_cases_batch = AsyncMock(
+        return_value={
+            "created_ids": ["QTM-1"],
+            "created_count": 1,
+            "failed_count": 0,
+            "errors": [],
+        }
     )
     
     # Test auto-create mode

@@ -1,16 +1,5 @@
-# Project Context
-
-- **Project:** mcp-qmetry-confluence
-- **Created:** 2026-04-27
-
-## Core Context
-
-Agent Scribe initialized and ready for work.
-
-## Recent Updates
-
-📌 Team initialized on 2026-04-27
+# scribe — Session History
 
 ## Learnings
 
-Initial setup complete.
+(Updated during work)
