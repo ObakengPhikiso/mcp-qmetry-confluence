@@ -1,7 +1,7 @@
 """Unit tests for QMetry client."""
 
 import pytest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from mcp_server_qmetry.qmetry_client import QMetryClient
 
@@ -57,13 +57,14 @@ async def test_qmetry_client_search_tests():
     client = QMetryClient()
 
     with patch("httpx.AsyncClient") as mock_client_class:
-        mock_response = AsyncMock()
+        mock_response = Mock()
         mock_response.json.return_value = {
             "results": [
                 {"id": "1", "summary": "Login Test"},
                 {"id": "2", "summary": "Logout Test"},
             ]
         }
+        mock_response.raise_for_status = Mock()
         mock_client = AsyncMock()
         mock_client.get = AsyncMock(return_value=mock_response)
         mock_client.__aenter__ = AsyncMock(return_value=mock_client)
