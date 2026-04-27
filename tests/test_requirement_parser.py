@@ -102,7 +102,7 @@ class TestFormatDetection:
         structured_content = """
         Requirement: User login functionality
         Description: System must validate user credentials
-        Acceptance Criteria: 
+        Acceptance Criteria:
         - Valid credentials should log user in
         - Invalid credentials should show error
         Priority: HIGH
@@ -335,14 +335,14 @@ class TestIntegration:
         <h1>Requirements Document</h1>
         <p>Requirement: User Profile Management</p>
         <p>Description: Users must be able to view and edit their profile</p>
-        
+
         <h2>Acceptance Criteria</h2>
         <ul>
         <li>Users can view profile information</li>
         <li>Users can edit profile fields</li>
         <li>Changes are persisted to database</li>
         </ul>
-        
+
         <p>Priority: HIGH - CRITICAL for user experience</p>
         """
         requirements = await parser.parse(complex_content)

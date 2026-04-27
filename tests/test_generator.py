@@ -2,7 +2,7 @@
 
 import pytest
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List
 
 from mcp_server_qmetry.test_case_generator import (
     TestCaseGenerator,

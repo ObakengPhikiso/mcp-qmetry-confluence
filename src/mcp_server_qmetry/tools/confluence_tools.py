@@ -250,7 +250,7 @@ class ConfluenceTools:
         qmetry_failed = 0
         created_ids = []
         creation_errors = []
-        
+
         if auto_create:
             # Build batch payload
             batch_payloads = []
@@ -287,25 +287,25 @@ class ConfluenceTools:
                 batch_result = await self.qmetry_tools.client.create_test_cases_batch(
                     batch_payloads
                 )
-                
+
                 qmetry_created = batch_result.get("created_count", 0)
                 qmetry_failed = batch_result.get("failed_count", 0)
                 created_ids = batch_result.get("created_ids", [])
                 creation_errors = batch_result.get("errors", [])
-                
+
                 if settings.debug:
                     logger.debug(
                         f"Batch creation complete: {qmetry_created} created, "
                         f"{qmetry_failed} failed"
                     )
-                    
+
                 # Log individual failures
                 for error in creation_errors:
                     logger.warning(
                         f"Failed to create test case '{error.get('summary')}': "
                         f"{error.get('error')}"
                     )
-                    
+
             except Exception as e:
                 # Network errors or other critical failures
                 logger.error(f"Error creating test cases in Qmetry: {e}")
@@ -321,7 +321,7 @@ class ConfluenceTools:
             "confluence_link": confluence_link,
             "traceability": "Test cases linked to Confluence page for requirement tracking" if confluence_link else None,
         }
-        
+
         # Add QMetry creation results if auto_create was used
         if auto_create:
             result["qmetry_created"] = qmetry_created
@@ -331,5 +331,5 @@ class ConfluenceTools:
                 result["errors"] = creation_errors
         else:
             result["qmetry_created"] = None
-            
+
         return result

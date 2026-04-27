@@ -15,8 +15,6 @@ Run with:
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 from mcp_server_qmetry.tools.confluence_tools import ConfluenceTools
-from mcp_server_qmetry.requirement_parser import Requirement
-from mcp_server_qmetry.test_case_generator import TestCase, TestStep
 
 
 @pytest.fixture
@@ -34,7 +32,7 @@ async def confluence_tools():
 @pytest.mark.asyncio
 async def test_end_to_end_raw_confluence_to_qmetry_preview(confluence_tools):
     """Test: Fetch raw Confluence → parse → generate → preview (no Qmetry creation).
-    
+
     Verifies that:
     - Raw requirements are parsed from Confluence
     - Test cases are generated
@@ -70,7 +68,7 @@ async def test_end_to_end_raw_confluence_to_qmetry_preview(confluence_tools):
     assert len(result["test_cases"]) > 0
     assert result["preview"] is True
     assert result["qmetry_created"] is None  # Not auto-created
-    
+
     # Verify test case structure
     for tc in result["test_cases"]:
         assert "title" in tc
@@ -83,7 +81,7 @@ async def test_end_to_end_raw_confluence_to_qmetry_preview(confluence_tools):
 @pytest.mark.asyncio
 async def test_end_to_end_structured_confluence_to_qmetry_auto_create(confluence_tools):
     """Test: Fetch structured Confluence → parse → generate → auto-create in Qmetry.
-    
+
     Verifies that:
     - Structured requirements are parsed
     - Test cases are generated
@@ -105,7 +103,7 @@ async def test_end_to_end_structured_confluence_to_qmetry_auto_create(confluence
         }
     }
     confluence_tools.client.get_page = AsyncMock(return_value=mock_page)
-    
+
     # Mock batch creation response
     mock_batch_response = {
         "created_ids": ["QTM-123", "QTM-124"],
@@ -131,10 +129,10 @@ async def test_end_to_end_structured_confluence_to_qmetry_auto_create(confluence
     assert result["test_cases_generated"] > 0
     assert result["preview"] is False
     assert result["qmetry_created"] == 2  # Should have created 2 test cases
-    
+
     # Verify batch method was called
     assert confluence_tools.qmetry_tools.client.create_test_cases_batch.call_count == 1
-    
+
     # Verify test cases were passed correctly to batch method
     call_args = confluence_tools.qmetry_tools.client.create_test_cases_batch.call_args[0][0]
     assert isinstance(call_args, list)
@@ -148,7 +146,7 @@ async def test_end_to_end_structured_confluence_to_qmetry_auto_create(confluence
 @pytest.mark.asyncio
 async def test_priority_preserved_through_pipeline(confluence_tools):
     """Test: Priority from Confluence → parser → generator → Qmetry.
-    
+
     Verifies that:
     - Priority hints are extracted from content
     - TestCaseGenerator respects priority
@@ -181,12 +179,12 @@ async def test_priority_preserved_through_pipeline(confluence_tools):
     # Verify requirements parsed with priority hints
     assert result["status"] == "success"
     assert result["requirements_found"] >= 1  # At least one requirement parsed
-    
+
     # Verify test cases have priority assigned
     if result["test_cases_generated"] > 0:
         test_cases = result["test_cases"]
-        priorities = [tc["priority"] for tc in test_cases]
-        
+        [tc["priority"] for tc in test_cases]
+
         # All test cases should have valid priority
         for tc in test_cases:
             assert tc["priority"] in ["P0", "P1", "P2", "P3"], f"Invalid priority: {tc['priority']}"
@@ -195,7 +193,7 @@ async def test_priority_preserved_through_pipeline(confluence_tools):
 @pytest.mark.asyncio
 async def test_confluence_linkage_included_in_qmetry(confluence_tools):
     """Test: Confluence link stored in generated test cases.
-    
+
     Verifies that:
     - Response includes confluence link/page info
     - Each test case has source information
@@ -227,7 +225,7 @@ async def test_confluence_linkage_included_in_qmetry(confluence_tools):
 
     # Verify response includes Confluence linkage
     assert result["status"] == "success"
-    
+
     # Verify each test case has source information
     for tc in result["test_cases"]:
         assert "source_requirement_ids" in tc
@@ -238,7 +236,7 @@ async def test_confluence_linkage_included_in_qmetry(confluence_tools):
 @pytest.mark.asyncio
 async def test_handler_missing_confluence_page(confluence_tools):
     """Test: Handler gracefully fails when page not found.
-    
+
     Verifies that:
     - Handler returns error response
     - Does not crash
@@ -266,7 +264,7 @@ async def test_handler_missing_confluence_page(confluence_tools):
 @pytest.mark.asyncio
 async def test_handler_invalid_project_key(confluence_tools):
     """Test: Handler fails gracefully with invalid Qmetry project.
-    
+
     Verifies that:
     - Error is returned for invalid project
     - Does not crash
@@ -282,7 +280,7 @@ async def test_handler_invalid_project_key(confluence_tools):
         }
     }
     confluence_tools.client.get_page = AsyncMock(return_value=mock_page)
-    
+
     # Mock Qmetry to reject invalid project
     confluence_tools.qmetry_tools.create_test_case = AsyncMock(
         side_effect=ValueError("Invalid project key: INVALID_PROJECT")
@@ -303,7 +301,7 @@ async def test_handler_invalid_project_key(confluence_tools):
 @pytest.mark.asyncio
 async def test_combining_related_requirements(confluence_tools):
     """Test: Related requirements combined into fewer test cases.
-    
+
     Verifies that:
     - combine_threshold is respected
     - 5 requirements → fewer test cases (due to combining)
@@ -337,7 +335,7 @@ async def test_combining_related_requirements(confluence_tools):
     # Verify requirements are combined
     requirements_found = result["requirements_found"]
     test_cases_generated = result["test_cases_generated"]
-    
+
     assert result["status"] == "success"
     assert requirements_found >= 5
     assert test_cases_generated <= requirements_found, \
@@ -347,7 +345,7 @@ async def test_combining_related_requirements(confluence_tools):
 @pytest.mark.asyncio
 async def test_empty_confluence_page(confluence_tools):
     """Test: Handler handles empty Confluence pages gracefully.
-    
+
     Verifies that:
     - Empty pages don't crash
     - Returns success with 0 requirements
@@ -380,7 +378,7 @@ async def test_empty_confluence_page(confluence_tools):
 @pytest.mark.asyncio
 async def test_full_pipeline_with_multiple_requirements(confluence_tools):
     """Integration test: Full pipeline with realistic requirements.
-    
+
     Verifies end-to-end workflow:
     1. Parse multiple requirements
     2. Generate varied test cases
@@ -396,16 +394,16 @@ async def test_full_pipeline_with_multiple_requirements(confluence_tools):
                 "value": """
                 <h1>User Story: Checkout Process</h1>
                 <p>As a customer, I want to checkout my cart securely so that I can complete my purchase.</p>
-                
+
                 <h2>CRITICAL Requirements</h2>
                 <p>Requirement: User must provide valid payment information</p>
                 <p>Requirement: Payment must be encrypted during transmission</p>
                 <p>Requirement: Order confirmation must be sent via email</p>
-                
+
                 <h2>HIGH Priority</h2>
                 <p>Requirement: Apply discount codes before checkout</p>
                 <p>Requirement: Calculate shipping costs based on address</p>
-                
+
                 <h2>MEDIUM Priority</h2>
                 <p>Requirement: Save delivery address for future orders</p>
                 <p>Requirement: Display order summary before payment</p>
@@ -438,13 +436,13 @@ async def test_full_pipeline_with_multiple_requirements(confluence_tools):
     assert result["requirements_found"] >= 7
     assert result["test_cases_generated"] >= 2
     assert result["qmetry_created"] > 0
-    
+
     # Verify test case quality
     test_cases = result["test_cases"]
     assert all("title" in tc for tc in test_cases)
     assert all("steps" in tc and len(tc["steps"]) > 0 for tc in test_cases)
     assert all(tc["priority"] in ["P0", "P1", "P2", "P3"] for tc in test_cases)
-    
+
     # Verify priorities include critical
     priorities = [tc["priority"] for tc in test_cases]
     assert "P0" in priorities, "Should have critical priority test cases"
@@ -453,7 +451,7 @@ async def test_full_pipeline_with_multiple_requirements(confluence_tools):
 @pytest.mark.asyncio
 async def test_no_requirements_found(confluence_tools):
     """Test: Handler handles pages with no recognizable requirements.
-    
+
     Verifies that:
     - Returns success with 0 requirements
     - Doesn't crash
@@ -491,7 +489,7 @@ async def test_no_requirements_found(confluence_tools):
 @pytest.mark.asyncio
 async def test_qmetry_creation_failure_handling(confluence_tools):
     """Test: Partial failures in Qmetry creation are handled gracefully.
-    
+
     Verifies that:
     - Some test cases fail to create but process continues
     - Returns count of successfully created test cases
@@ -511,7 +509,7 @@ async def test_qmetry_creation_failure_handling(confluence_tools):
         }
     }
     confluence_tools.client.get_page = AsyncMock(return_value=mock_page)
-    
+
     # Mock batch creation with partial failure
     confluence_tools.qmetry_tools.client = AsyncMock()
     confluence_tools.qmetry_tools.client.create_test_cases_batch = AsyncMock(
@@ -545,7 +543,7 @@ async def test_qmetry_creation_failure_handling(confluence_tools):
 @pytest.mark.asyncio
 async def test_confluence_page_with_html_content(confluence_tools):
     """Test: Parser handles HTML-formatted Confluence content.
-    
+
     Verifies that:
     - HTML tags are properly stripped
     - Requirements are extracted from HTML
@@ -586,7 +584,7 @@ async def test_confluence_page_with_html_content(confluence_tools):
 @pytest.mark.asyncio
 async def test_missing_required_parameters(confluence_tools):
     """Test: Handler validates required parameters.
-    
+
     Verifies that:
     - Missing confluence_page_id raises error
     - Missing project_key raises error
@@ -596,7 +594,7 @@ async def test_missing_required_parameters(confluence_tools):
         await confluence_tools.generate_tests_from_confluence({
             "project_key": "TEST",
         })
-    
+
     # Test missing project_key
     with pytest.raises(ValueError, match="project_key is required"):
         await confluence_tools.generate_tests_from_confluence({
@@ -607,7 +605,7 @@ async def test_missing_required_parameters(confluence_tools):
 @pytest.mark.asyncio
 async def test_preview_vs_auto_create_modes(confluence_tools):
     """Test: Preview mode vs auto_create mode behavior differs correctly.
-    
+
     Verifies that:
     - Preview mode returns preview=true, qmetry_created=None
     - Auto-create mode returns preview=false, qmetry_created=count
@@ -623,21 +621,21 @@ async def test_preview_vs_auto_create_modes(confluence_tools):
         }
     }
     confluence_tools.client.get_page = AsyncMock(return_value=mock_page)
-    
+
     # Test preview mode
     result_preview = await confluence_tools.generate_tests_from_confluence({
         "confluence_page_id": "123456",
         "project_key": "TEST",
         "auto_create": False,
     })
-    
+
     assert result_preview["preview"] is True
     assert result_preview["qmetry_created"] is None
-    
+
     # Reset mock
     confluence_tools.client.get_page.reset_mock()
     confluence_tools.client.get_page = AsyncMock(return_value=mock_page)
-    
+
     # Mock batch creation for auto-create
     confluence_tools.qmetry_tools.client = AsyncMock()
     confluence_tools.qmetry_tools.client.create_test_cases_batch = AsyncMock(
@@ -648,14 +646,14 @@ async def test_preview_vs_auto_create_modes(confluence_tools):
             "errors": [],
         }
     )
-    
+
     # Test auto-create mode
     result_create = await confluence_tools.generate_tests_from_confluence({
         "confluence_page_id": "123456",
         "project_key": "TEST",
         "auto_create": True,
     })
-    
+
     assert result_create["preview"] is False
     assert result_create["qmetry_created"] is not None
     assert result_create["qmetry_created"] >= 0

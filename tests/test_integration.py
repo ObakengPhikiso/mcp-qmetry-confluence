@@ -13,8 +13,7 @@ DO NOT RUN in production environments.
 import os
 import pytest
 import asyncio
-from datetime import datetime, timedelta
-from pathlib import Path
+from datetime import datetime
 
 from mcp_server_qmetry.config import Settings
 from mcp_server_qmetry.qmetry_client import QMetryClient
@@ -108,20 +107,20 @@ async def test_create_test_case_live(qmetry_tools):
             }
         ]
     }
-    
+
     try:
         result = await qmetry_tools.create_test_case(**test_case_data)
-        
+
         assert result is not None, "create_test_case should return result"
         assert "testCaseKey" in result or "id" in result or "key" in result, \
             f"Result should contain test case ID: {result}"
-        
+
         test_case_key = result.get("testCaseKey") or result.get("key") or result.get("id")
         print(f"✓ Created test case: {test_case_key}")
-        
+
         # Store for later tests
         return test_case_key
-        
+
     except ValueError as e:
         pytest.fail(f"Validation error creating test case: {e}")
     except Exception as e:
@@ -136,21 +135,21 @@ async def test_log_execution_live(qmetry_client):
         tests = await qmetry_client.search_tests("*")
         if not tests:
             pytest.skip("No test cases in QMetry to execute")
-        
+
         test_case_key = tests[0].get("key") or tests[0].get("testCaseKey")
-        
+
         execution_data = {
             "testCaseKey": test_case_key,
             "status": "PASS",
             "executedBy": "integration_test@automated",
             "executionNotes": f"Integration test execution at {datetime.now().isoformat()}"
         }
-        
+
         result = await qmetry_client.log_execution(**execution_data)
-        
+
         assert result is not None, "log_execution should return result"
         print(f"✓ Logged execution for {test_case_key}: PASS")
-        
+
     except Exception as e:
         pytest.fail(f"Failed to log execution: {e}")
 
@@ -160,10 +159,10 @@ async def test_search_tests_live(qmetry_tools):
     """Search for test cases in QMetry."""
     try:
         result = await qmetry_tools.search_tests(query="test", projectKey="DEMO")
-        
+
         assert isinstance(result, list), f"search_tests should return list, got {type(result)}"
         print(f"✓ Found {len(result)} test cases")
-        
+
     except Exception as e:
         pytest.fail(f"Failed to search tests: {e}")
 
@@ -178,7 +177,7 @@ async def test_confluence_authentication(confluence_client):
     try:
         result = await confluence_client.search(query="space")
         assert result is not None, "Search should return results"
-        print(f"✓ Confluence authentication successful.")
+        print("✓ Confluence authentication successful.")
     except Exception as e:
         pytest.fail(f"Confluence authentication failed: {e}")
 
@@ -191,18 +190,18 @@ async def test_create_confluence_page_live(confluence_tools):
         "spaceKey": "QA",
         "body": f"<h1>Test Page</h1><p>Created by MCP integration test at {datetime.now().isoformat()}</p>"
     }
-    
+
     try:
         result = await confluence_tools.create_confluence_page(**page_data)
-        
+
         assert result is not None, "create_confluence_page should return result"
         assert "id" in result or "key" in result, f"Result should contain page ID: {result}"
-        
+
         page_id = result.get("id") or result.get("key")
         print(f"✓ Created Confluence page: {page_id}")
-        
+
         return page_id
-        
+
     except ValueError as e:
         pytest.fail(f"Validation error creating page: {e}")
     except Exception as e:
@@ -214,10 +213,10 @@ async def test_search_confluence_live(confluence_tools):
     """Search for pages in Confluence."""
     try:
         result = await confluence_tools.search_confluence(query="test", limit=5)
-        
+
         assert isinstance(result, list), f"search_confluence should return list, got {type(result)}"
         print(f"✓ Found {len(result)} Confluence pages")
-        
+
     except Exception as e:
         pytest.fail(f"Failed to search Confluence: {e}")
 
@@ -246,7 +245,7 @@ async def test_workflow_create_execute_report(qmetry_tools, confluence_tools):
         test_result = await qmetry_tools.create_test_case(**test_case_data)
         test_case_key = test_result.get("testCaseKey") or test_result.get("key")
         print(f"  ✓ Created: {test_case_key}")
-        
+
         # Step 2: Generate report (MVP - just returns structure)
         print("[Step 2] Generating test report...")
         report = await qmetry_tools.generate_test_report(
@@ -254,7 +253,7 @@ async def test_workflow_create_execute_report(qmetry_tools, confluence_tools):
             includePassedTests=True
         )
         print(f"  ✓ Generated report with {len(report.get('metrics', {}))} metrics")
-        
+
         # Step 3: Create Confluence page with report
         print("[Step 3] Publishing report to Confluence...")
         page_data = {
@@ -265,9 +264,9 @@ async def test_workflow_create_execute_report(qmetry_tools, confluence_tools):
         page_result = await confluence_tools.create_confluence_page(**page_data)
         page_id = page_result.get("id")
         print(f"  ✓ Published to page: {page_id}")
-        
+
         print("\n✓ Complete workflow executed successfully")
-        
+
     except Exception as e:
         pytest.fail(f"Workflow failed: {e}")
 
@@ -306,26 +305,26 @@ async def test_error_handling_invalid_status(qmetry_tools):
 async def test_bulk_search_performance(qmetry_client):
     """Test search performance with multiple queries."""
     import time
-    
+
     queries = ["login", "user", "test", "validation", "error"]
-    
+
     try:
         start = time.time()
-        
+
         tasks = [qmetry_client.search_tests(q) for q in queries]
         results = await asyncio.gather(*tasks, return_exceptions=True)
-        
+
         elapsed = time.time() - start
-        
+
         # Check for errors
         errors = [r for r in results if isinstance(r, Exception)]
         if errors:
             print(f"⚠ {len(errors)} requests failed:")
             for e in errors:
                 print(f"  - {e}")
-        
+
         print(f"✓ Completed {len(queries)} searches in {elapsed:.2f}s")
-        
+
     except Exception as e:
         pytest.fail(f"Bulk search failed: {e}")
 

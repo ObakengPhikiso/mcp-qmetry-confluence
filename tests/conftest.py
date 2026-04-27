@@ -1,10 +1,8 @@
 """Pytest configuration and fixtures."""
 
 import pytest
-import os
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
-import httpx
 
 
 @pytest.fixture
@@ -89,7 +87,7 @@ def sample_batch_success_response():
 def mock_requirements():
     """Mock requirements for confluence tools tests."""
     from mcp_server_qmetry.requirement_parser import Requirement
-    
+
     return [
         Requirement(
             id="REQ-1",
@@ -112,7 +110,7 @@ def mock_requirements():
 def mock_test_cases():
     """Mock test cases for confluence tools tests."""
     from mcp_server_qmetry.test_case_generator import TestCase, TestStep
-    
+
     return [
         TestCase(
             title="Test user login",

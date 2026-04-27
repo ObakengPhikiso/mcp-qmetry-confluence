@@ -83,14 +83,14 @@ async def test_qmetry_client_search_tests():
 async def test_batch_creation_all_succeed():
     """Test batch creation with all test cases succeeding."""
     client = QMetryClient()
-    
+
     # Mock _request to return successful responses
     mock_responses = [
         {"id": "QTM-T1", "key": "QTM-T1", "summary": "Login Test"},
         {"id": "QTM-T2", "key": "QTM-T2", "summary": "Logout Test"},
         {"id": "QTM-T3", "key": "QTM-T3", "summary": "Profile Test"},
     ]
-    
+
     with patch.object(
         client,
         "_request",
@@ -117,9 +117,9 @@ async def test_batch_creation_all_succeed():
                 "testSteps": [{"step": "View profile", "expectedResult": "Profile displayed"}],
             },
         ]
-        
+
         result = await client.create_test_cases_batch(test_cases)
-        
+
         assert result["created_count"] == 3
         assert result["failed_count"] == 0
         assert len(result["created_ids"]) == 3
@@ -134,9 +134,9 @@ async def test_batch_creation_all_succeed():
 async def test_batch_creation_partial_failure():
     """Test batch creation with some test cases failing."""
     import httpx
-    
+
     client = QMetryClient()
-    
+
     # Create mock responses with varying success/failure
     def request_side_effect(method, endpoint, payload):
         summary = payload.get("summary", "")
@@ -156,13 +156,13 @@ async def test_batch_creation_partial_failure():
         else:
             # Successful creation
             return {"id": f"QTM-T{summary[0]}", "key": f"QTM-T{summary[0]}", "summary": summary}
-    
+
     with patch.object(
         client,
         "_request",
         new_callable=AsyncMock,
         side_effect=request_side_effect,
-    ) as mock_request:
+    ):
         test_cases = [
             {
                 "projectKey": "DEMO",
@@ -195,24 +195,24 @@ async def test_batch_creation_partial_failure():
                 "testSteps": [],
             },
         ]
-        
+
         result = await client.create_test_cases_batch(test_cases)
-        
+
         # 3 succeeded, 2 failed
         assert result["created_count"] == 3
         assert result["failed_count"] == 2
         assert len(result["created_ids"]) == 3
         assert len(result["errors"]) == 2
-        
+
         # Check error details
         error_summaries = [e["summary"] for e in result["errors"]]
         assert "Invalid Project Test" in error_summaries
         assert "Network Error Test" in error_summaries
-        
+
         # Verify error contains HTTP status
         http_error = next(e for e in result["errors"] if "Invalid" in e["summary"])
         assert "HTTP 400" in http_error["error"]
-        
+
         # Verify error contains exception message
         network_error = next(e for e in result["errors"] if "Network" in e["summary"])
         assert "Connection timeout" in network_error["error"]
@@ -222,15 +222,15 @@ async def test_batch_creation_partial_failure():
 async def test_batch_creation_rate_limiting_with_retry():
     """Test batch creation with rate limiting that eventually succeeds."""
     import httpx
-    
+
     client = QMetryClient()
-    
+
     # Track call count to simulate retry logic
     call_count = {"count": 0}
-    
+
     async def request_with_rate_limit(method, endpoint, payload, retries=0):
         call_count["count"] += 1
-        
+
         # First call to second test case hits rate limit, then succeeds
         if payload.get("summary") == "Retry Test" and call_count["count"] == 2:
             # Simulate rate limit (note: _request handles retry internally)
@@ -242,16 +242,16 @@ async def test_batch_creation_rate_limiting_with_retry():
                 request=Mock(),
                 response=mock_response,
             )
-        
+
         # All others succeed
         return {"id": f"QTM-T{call_count['count']}", "key": f"QTM-T{call_count['count']}", "summary": payload.get("summary")}
-    
+
     with patch.object(
         client,
         "_request",
         new_callable=AsyncMock,
         side_effect=request_with_rate_limit,
-    ) as mock_request:
+    ):
         test_cases = [
             {
                 "projectKey": "DEMO",
@@ -272,13 +272,13 @@ async def test_batch_creation_rate_limiting_with_retry():
                 "testSteps": [],
             },
         ]
-        
+
         result = await client.create_test_cases_batch(test_cases)
-        
+
         # One failed due to rate limit (batch doesn't retry automatically)
         assert result["created_count"] == 2
         assert result["failed_count"] == 1
-        
+
         # Check that the rate limit error is captured
         rate_limit_error = next(e for e in result["errors"] if "Retry" in e["summary"])
         assert "429" in rate_limit_error["error"]
@@ -288,16 +288,16 @@ async def test_batch_creation_rate_limiting_with_retry():
 async def test_batch_creation_empty_batch():
     """Test batch creation with empty list of test cases."""
     client = QMetryClient()
-    
+
     with patch.object(
         client,
         "_request",
         new_callable=AsyncMock,
     ) as mock_request:
         test_cases = []
-        
+
         result = await client.create_test_cases_batch(test_cases)
-        
+
         assert result["created_count"] == 0
         assert result["failed_count"] == 0
         assert len(result["created_ids"]) == 0
@@ -309,9 +309,9 @@ async def test_batch_creation_empty_batch():
 async def test_batch_creation_invalid_project_key_all_fail():
     """Test batch creation where all test cases fail due to invalid project key."""
     import httpx
-    
+
     client = QMetryClient()
-    
+
     def request_fail_all(method, endpoint, payload):
         # All fail with invalid project key
         mock_response = Mock()
@@ -322,13 +322,13 @@ async def test_batch_creation_invalid_project_key_all_fail():
             request=Mock(),
             response=mock_response,
         )
-    
+
     with patch.object(
         client,
         "_request",
         new_callable=AsyncMock,
         side_effect=request_fail_all,
-    ) as mock_request:
+    ):
         test_cases = [
             {
                 "projectKey": "INVALID",
@@ -343,14 +343,14 @@ async def test_batch_creation_invalid_project_key_all_fail():
                 "testSteps": [],
             },
         ]
-        
+
         result = await client.create_test_cases_batch(test_cases)
-        
+
         assert result["created_count"] == 0
         assert result["failed_count"] == 2
         assert len(result["created_ids"]) == 0
         assert len(result["errors"]) == 2
-        
+
         # All errors should mention invalid project
         for error in result["errors"]:
             assert "400" in error["error"] or "does not exist" in error["error"]
@@ -360,14 +360,14 @@ async def test_batch_creation_invalid_project_key_all_fail():
 async def test_batch_creation_no_id_in_response():
     """Test batch creation where API response doesn't contain ID."""
     client = QMetryClient()
-    
+
     # Mock response without id or key field
     with patch.object(
         client,
         "_request",
         new_callable=AsyncMock,
         return_value={"status": "created", "summary": "Some Test"},  # No id/key
-    ) as mock_request:
+    ):
         test_cases = [
             {
                 "projectKey": "DEMO",
@@ -376,9 +376,9 @@ async def test_batch_creation_no_id_in_response():
                 "testSteps": [],
             },
         ]
-        
+
         result = await client.create_test_cases_batch(test_cases)
-        
+
         # Should be treated as failure
         assert result["created_count"] == 0
         assert result["failed_count"] == 1

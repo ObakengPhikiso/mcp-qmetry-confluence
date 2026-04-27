@@ -200,11 +200,11 @@ async def test_generate_tests_from_confluence_preview_mode():
 async def test_generate_tests_auto_create_success():
     """Test generate_tests_from_confluence with auto_create=true, all succeed."""
     tools = ConfluenceTools()
-    
+
     from unittest.mock import AsyncMock
     from mcp_server_qmetry.requirement_parser import Requirement
     from mcp_server_qmetry.test_case_generator import TestCase, TestStep
-    
+
     # Mock the page fetch
     tools.client.get_page = AsyncMock(
         return_value={
@@ -217,7 +217,7 @@ async def test_generate_tests_auto_create_success():
             },
         }
     )
-    
+
     # Mock parser
     mock_reqs = [
         Requirement(
@@ -236,7 +236,7 @@ async def test_generate_tests_auto_create_success():
         ),
     ]
     tools.parser.parse_structured_format = AsyncMock(return_value=mock_reqs)
-    
+
     # Mock generator
     mock_test_cases = [
         TestCase(
@@ -260,7 +260,7 @@ async def test_generate_tests_auto_create_success():
     ]
     tools.generator.generate_test_cases = AsyncMock(return_value=mock_test_cases)
     tools.generator.assign_priority = AsyncMock(side_effect=["P1", "P2"])
-    
+
     # Mock batch creation - all succeed
     tools.qmetry_tools.client.create_test_cases_batch = AsyncMock(
         return_value={
@@ -270,23 +270,23 @@ async def test_generate_tests_auto_create_success():
             "errors": [],
         }
     )
-    
+
     args = {
         "confluence_page_id": "12345",
         "project_key": "DEMO",
         "auto_create": True,
         "combine_threshold": 3,
     }
-    
+
     result = await tools.generate_tests_from_confluence(args)
-    
+
     assert result["status"] == "success"
     assert result["requirements_found"] == 2
     assert result["test_cases_generated"] == 2
     assert result["preview"] is False
     assert result["qmetry_created"] == 2
     assert len(result["test_cases"]) == 2
-    
+
     # Verify batch creation was called
     tools.qmetry_tools.client.create_test_cases_batch.assert_called_once()
     call_args = tools.qmetry_tools.client.create_test_cases_batch.call_args[0][0]
@@ -299,11 +299,11 @@ async def test_generate_tests_auto_create_success():
 async def test_generate_tests_auto_create_partial_failure():
     """Test auto_create with some test cases failing to create."""
     tools = ConfluenceTools()
-    
+
     from unittest.mock import AsyncMock
     from mcp_server_qmetry.requirement_parser import Requirement
     from mcp_server_qmetry.test_case_generator import TestCase, TestStep
-    
+
     # Mock page fetch
     tools.client.get_page = AsyncMock(
         return_value={
@@ -312,7 +312,7 @@ async def test_generate_tests_auto_create_partial_failure():
             "body": {"storage": {"value": "<p>REQ-1: Feature A</p>"}},
         }
     )
-    
+
     # Mock parser
     tools.parser.parse_structured_format = AsyncMock(
         return_value=[
@@ -325,7 +325,7 @@ async def test_generate_tests_auto_create_partial_failure():
             )
         ]
     )
-    
+
     # Mock generator - returns 3 test cases
     mock_test_cases = [
         TestCase(
@@ -339,7 +339,7 @@ async def test_generate_tests_auto_create_partial_failure():
     ]
     tools.generator.generate_test_cases = AsyncMock(return_value=mock_test_cases)
     tools.generator.assign_priority = AsyncMock(return_value="P1")
-    
+
     # Mock batch creation - 2 succeed, 1 fails
     tools.qmetry_tools.client.create_test_cases_batch = AsyncMock(
         return_value={
@@ -355,15 +355,15 @@ async def test_generate_tests_auto_create_partial_failure():
             ],
         }
     )
-    
+
     args = {
         "confluence_page_id": "12345",
         "project_key": "DEMO",
         "auto_create": True,
     }
-    
+
     result = await tools.generate_tests_from_confluence(args)
-    
+
     assert result["status"] == "success"
     assert result["test_cases_generated"] == 3
     assert result["qmetry_created"] == 2  # Only 2 succeeded
@@ -374,11 +374,11 @@ async def test_generate_tests_auto_create_partial_failure():
 async def test_generate_tests_auto_create_network_error():
     """Test auto_create with network error during batch creation."""
     tools = ConfluenceTools()
-    
+
     from unittest.mock import AsyncMock
     from mcp_server_qmetry.requirement_parser import Requirement
     from mcp_server_qmetry.test_case_generator import TestCase, TestStep
-    
+
     # Mock page fetch
     tools.client.get_page = AsyncMock(
         return_value={
@@ -387,7 +387,7 @@ async def test_generate_tests_auto_create_network_error():
             "body": {"storage": {"value": "<p>REQ-1: Feature</p>"}},
         }
     )
-    
+
     # Mock parser
     tools.parser.parse_structured_format = AsyncMock(
         return_value=[
@@ -400,7 +400,7 @@ async def test_generate_tests_auto_create_network_error():
             )
         ]
     )
-    
+
     # Mock generator
     tools.generator.generate_test_cases = AsyncMock(
         return_value=[
@@ -414,18 +414,18 @@ async def test_generate_tests_auto_create_network_error():
         ]
     )
     tools.generator.assign_priority = AsyncMock(return_value="P1")
-    
+
     # Mock batch creation - network error
     tools.qmetry_tools.client.create_test_cases_batch = AsyncMock(
         side_effect=Exception("Connection timeout")
     )
-    
+
     args = {
         "confluence_page_id": "12345",
         "project_key": "DEMO",
         "auto_create": True,
     }
-    
+
     # Network error should be raised (not caught)
     with pytest.raises(Exception, match="Connection timeout"):
         await tools.generate_tests_from_confluence(args)
@@ -435,11 +435,11 @@ async def test_generate_tests_auto_create_network_error():
 async def test_generate_tests_auto_create_false_default():
     """Test that auto_create defaults to false (preview mode)."""
     tools = ConfluenceTools()
-    
+
     from unittest.mock import AsyncMock
     from mcp_server_qmetry.requirement_parser import Requirement
     from mcp_server_qmetry.test_case_generator import TestCase, TestStep
-    
+
     # Mock page fetch
     tools.client.get_page = AsyncMock(
         return_value={
@@ -448,7 +448,7 @@ async def test_generate_tests_auto_create_false_default():
             "body": {"storage": {"value": "<p>REQ-1: Feature</p>"}},
         }
     )
-    
+
     # Mock parser
     tools.parser.parse_structured_format = AsyncMock(
         return_value=[
@@ -461,7 +461,7 @@ async def test_generate_tests_auto_create_false_default():
             )
         ]
     )
-    
+
     # Mock generator
     tools.generator.generate_test_cases = AsyncMock(
         return_value=[
@@ -475,22 +475,22 @@ async def test_generate_tests_auto_create_false_default():
         ]
     )
     tools.generator.assign_priority = AsyncMock(return_value="P1")
-    
+
     # Mock batch creation - should NOT be called
     tools.qmetry_tools.client.create_test_cases_batch = AsyncMock()
-    
+
     # Don't specify auto_create - should default to False
     args = {
         "confluence_page_id": "12345",
         "project_key": "DEMO",
     }
-    
+
     result = await tools.generate_tests_from_confluence(args)
-    
+
     assert result["status"] == "success"
     assert result["preview"] is True
     assert result["qmetry_created"] is None  # Not created
-    
+
     # Batch creation should NOT have been called
     tools.qmetry_tools.client.create_test_cases_batch.assert_not_called()
 
@@ -499,11 +499,11 @@ async def test_generate_tests_auto_create_false_default():
 async def test_generate_tests_auto_create_with_confluence_link():
     """Test that auto_create includes confluence_link in payloads."""
     tools = ConfluenceTools()
-    
+
     from unittest.mock import AsyncMock
     from mcp_server_qmetry.requirement_parser import Requirement
     from mcp_server_qmetry.test_case_generator import TestCase, TestStep
-    
+
     # Mock page fetch with confluence URL construction
     tools.client.get_page = AsyncMock(
         return_value={
@@ -512,7 +512,7 @@ async def test_generate_tests_auto_create_with_confluence_link():
             "body": {"storage": {"value": "<p>REQ-1: Feature</p>"}},
         }
     )
-    
+
     # Mock parser
     tools.parser.parse_structured_format = AsyncMock(
         return_value=[
@@ -525,7 +525,7 @@ async def test_generate_tests_auto_create_with_confluence_link():
             )
         ]
     )
-    
+
     # Mock generator
     tools.generator.generate_test_cases = AsyncMock(
         return_value=[
@@ -539,7 +539,7 @@ async def test_generate_tests_auto_create_with_confluence_link():
         ]
     )
     tools.generator.assign_priority = AsyncMock(return_value="P1")
-    
+
     # Mock batch creation
     tools.qmetry_tools.client.create_test_cases_batch = AsyncMock(
         return_value={
@@ -549,18 +549,18 @@ async def test_generate_tests_auto_create_with_confluence_link():
             "errors": [],
         }
     )
-    
+
     args = {
         "confluence_page_id": "12345",
         "project_key": "DEMO",
         "auto_create": True,
     }
-    
+
     result = await tools.generate_tests_from_confluence(args)
-    
+
     assert result["status"] == "success"
     assert result["qmetry_created"] == 1
-    
+
     # Verify confluence_link is in the payload
     call_args = tools.qmetry_tools.client.create_test_cases_batch.call_args[0][0]
     assert len(call_args) == 1

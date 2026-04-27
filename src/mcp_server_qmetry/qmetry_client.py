@@ -78,7 +78,7 @@ class QMetryClient:
         test_cases: list[dict[str, Any]],
     ) -> dict[str, Any]:
         """Create multiple test cases in QMetry.
-        
+
         Args:
             test_cases: List of test case payloads, each containing:
                 - projectKey: Project key
@@ -86,7 +86,7 @@ class QMetryClient:
                 - description: Test case description
                 - testSteps: List of test steps
                 - (optional) confluence_link, source_requirements, source_page_id
-        
+
         Returns:
             {
                 "created_ids": [...],  # List of successfully created test case IDs
@@ -97,11 +97,11 @@ class QMetryClient:
         """
         created_ids = []
         errors = []
-        
+
         for idx, test_case in enumerate(test_cases):
             try:
                 result = await self._request("POST", "/v2/testcases", test_case)
-                
+
                 # Extract test case ID from response
                 test_case_id = result.get("id") or result.get("key")
                 if test_case_id:
@@ -127,7 +127,7 @@ class QMetryClient:
                     "summary": test_case.get("summary", "Unknown"),
                     "error": str(e),
                 })
-        
+
         return {
             "created_ids": created_ids,
             "created_count": len(created_ids),

@@ -64,7 +64,7 @@ async def test_confluence_client_get_page():
             "body": {"storage": {"value": "<p>Content</p>"}},
             "version": {"number": 1},
         },
-    ) as mock_request:
+    ):
         result = await client.get_page(page_id="12345")
 
         assert result["id"] == "12345"

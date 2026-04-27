@@ -1,7 +1,6 @@
 """Comprehensive unit tests for RequirementParser and TestCaseGenerator modules."""
 
 import pytest
-from unittest.mock import patch, AsyncMock
 
 from mcp_server_qmetry.requirement_parser import (
     RequirementParser,
