@@ -186,7 +186,7 @@ class RequirementParser:
         for part in parts[1:]:
             if not part.strip():
                 continue
-            
+
             requirement_block = part
 
             # Extract title (first line or sentence)

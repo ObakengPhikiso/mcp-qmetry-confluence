@@ -1,7 +1,6 @@
 """MCP server entry point."""
 
 import asyncio
-import os
 import sys
 
 from mcp_server_qmetry.server import QMetryConfluenceServer

@@ -1,13 +1,9 @@
 """Core MCP server framework and tool management."""
 
-import asyncio
 import json
-import sys
-from typing import Any
 
-import anyio
 from mcp import types
-from mcp.server import Server, ServerRequestContext
+from mcp.server import Server
 
 from mcp_server_qmetry.config import settings
 from mcp_server_qmetry.tools.qmetry_tools import QMetryTools
@@ -24,12 +20,12 @@ class QMetryConfluenceServer:
         self.confluence_tools = ConfluenceTools()
 
         # Register handlers
-        self.server.set_request_handler(types.Initialize, self._handle_initialize)
-        self.server.set_request_handler(types.ListTools, self._handle_list_tools)
-        self.server.set_request_handler(types.CallTool, self._handle_call_tool)
+        self.server.set_request_handler(types.InitializeRequest, self._handle_initialize)
+        self.server.set_request_handler(types.ListToolsRequest, self._handle_list_tools)
+        self.server.set_request_handler(types.CallToolRequest, self._handle_call_tool)
 
     async def _handle_initialize(
-        self, request: types.Initialize
+        self, request: types.InitializeRequest
     ) -> types.InitializeResult:
         """Handle client initialization."""
         return types.InitializeResult(
@@ -42,7 +38,7 @@ class QMetryConfluenceServer:
         )
 
     async def _handle_list_tools(
-        self, request: types.ListTools
+        self, request: types.ListToolsRequest
     ) -> types.ListToolsResult:
         """List all available tools."""
         tools = []
@@ -269,7 +265,7 @@ class QMetryConfluenceServer:
         return types.ListToolsResult(tools=tools)
 
     async def _handle_call_tool(
-        self, request: types.CallTool
+        self, request: types.CallToolRequest
     ) -> types.CallToolResult:
         """Handle tool calls from client."""
         tool_name = request.name

@@ -3,7 +3,7 @@
 import logging
 import re
 from dataclasses import dataclass, field
-from typing import Any, List, Optional, Dict
+from typing import Any, List, Dict
 
 from mcp_server_qmetry.config import settings
 from mcp_server_qmetry.requirement_parser import Requirement
@@ -406,7 +406,6 @@ class TestCaseGenerator:
         }
 
         # Check if desc2 contains flow keywords that reference desc1 concepts
-        desc1_words = set(w.lower() for w in desc1.split() if len(w) > 3)
         desc2_lower = desc2.lower()
 
         # Check for explicit flow indicators

@@ -109,7 +109,7 @@ class ConfluenceTools:
             page_data = await self.client.get_page(confluence_page_id)
             if settings.debug:
                 logger.debug(f"Fetched page: {page_data.get('title', 'Unknown')}")
-            
+
             # Extract page ID and construct confluence link
             confluence_page_id_extracted = page_data.get("id")
             if confluence_page_id_extracted:
@@ -210,7 +210,7 @@ class ConfluenceTools:
             except Exception as e:
                 logger.warning(f"Failed to assign priority: {e}")
                 test_case.priority = "P2"
-            
+
             # Add confluence link for traceability
             if confluence_link:
                 test_case.confluence_link = confluence_link
@@ -235,11 +235,11 @@ class ConfluenceTools:
                 "steps": steps,
                 "source_requirement_ids": tc.source_requirement_ids,
             }
-            
+
             # Include confluence link if available
             if tc.confluence_link:
                 test_case_entry["confluence_link"] = tc.confluence_link
-            
+
             test_cases_response.append(test_case_entry)
 
         # Create in Qmetry if auto_create is true
@@ -263,7 +263,7 @@ class ConfluenceTools:
                         "description": tc.description,
                         "testSteps": steps,
                     }
-                    
+
                     # Add confluence link and source requirements for traceability
                     if tc.confluence_link:
                         payload["confluence_link"] = tc.confluence_link
@@ -271,7 +271,7 @@ class ConfluenceTools:
                         payload["source_requirements"] = tc.source_requirement_ids
                     if confluence_page_id_extracted:
                         payload["source_page_id"] = confluence_page_id_extracted
-                    
+
                     result = await self.qmetry_tools.create_test_case(payload)
 
                     if result.get("status") == "success" or "id" in result:

@@ -1,6 +1,6 @@
 """Tool handlers for QMetry operations."""
 
-from typing import Any, Optional
+from typing import Any
 
 from mcp_server_qmetry.qmetry_client import QMetryClient
 

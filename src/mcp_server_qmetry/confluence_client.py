@@ -1,6 +1,5 @@
 """Confluence HTTP client for API interactions."""
 
-import base64
 from typing import Any, Optional
 
 import httpx
